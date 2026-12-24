@@ -4,6 +4,8 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-24
+
 ### Added
 
 - The weekly Security workflow scans the latest released image, and fails on high or critical vulnerabilities that have a fix. Update the base image and release again to clear it.
