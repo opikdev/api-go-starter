@@ -4,6 +4,10 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- The weekly Security workflow scans the latest released image, and fails on high or critical vulnerabilities that have a fix. Update the base image and release again to clear it.
+
 ### Security
 
 - Go 1.27.5, which fixes six standard library vulnerabilities that the API calls, including GO-2026-7037, and `golang.org/x/net` v0.65.0, which fixes GO-2026-7051.

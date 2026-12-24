@@ -4,7 +4,7 @@ Work through this page before the first production deploy. [Operate the API](ope
 
 ## Release an image
 
-Before you tag a release, set `info.version` in `api/openapi.yaml` to the new version and run `make generate`, so `/openapi.json` reports it. Pushing a `vX.Y.Z` tag runs every CI check, including the end-to-end and migration checks. If they pass, it builds the image, fails on any fixable HIGH or CRITICAL vulnerability that Trivy finds, then publishes it for amd64 and arm64 to `ghcr.io`, with an SBOM and a signed build provenance attestation. Verify an image before you run it:
+Before you tag a release, set `info.version` in `api/openapi.yaml` to the new version and run `make generate`, so `/openapi.json` reports it. Pushing a `vX.Y.Z` tag runs every CI check, including the end-to-end and migration checks. If they pass, it builds the image, fails on any fixable HIGH or CRITICAL vulnerability that Trivy finds, then publishes it for amd64 and arm64 to `ghcr.io`, with an SBOM and a signed build provenance attestation. Every Monday, the Security workflow scans the latest released image again. If it fails, update the base image and release a new version. Verify an image before you run it:
 
 ```sh
 gh attestation verify oci://ghcr.io/<OWNER>/<REPO>:<VERSION> --owner <OWNER>
