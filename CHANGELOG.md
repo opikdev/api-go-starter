@@ -4,6 +4,10 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Security
+
+- Go 1.27.5, which fixes six standard library vulnerabilities that the API calls, including GO-2026-7037, and `golang.org/x/net` v0.65.0, which fixes GO-2026-7051.
+
 ## [0.4.0] - 2026-11-12
 
 ### Added
