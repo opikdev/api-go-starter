@@ -4,6 +4,8 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added
 
 - `DELETE /v1/users/me`, which deletes the account and all its data after checking the password. The App Store and Google Play require it for apps with accounts. A wrong password returns 403 `wrong-password` and counts toward `LOGIN_FAILURE_LIMIT`. See [ADR 009](docs/decisions/009-delete-accounts-at-once.md).
