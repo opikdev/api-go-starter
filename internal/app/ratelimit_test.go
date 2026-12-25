@@ -180,6 +180,19 @@ func TestLoginFailureLimit(t *testing.T) {
 		expectProblem(t, blocked.status, blocked.headers.Get("Content-Type"), []byte(blocked.body), 429, "rate-limited")
 	})
 
+	t.Run("shares its guesses with account deletion", func(t *testing.T) {
+		user := s.signUp(t)
+		remove := func(password string) rawResponse {
+			return s.raw(t, "DELETE", "/v1/users/me", `{"password":"`+password+`"}`, map[string]string{"Authorization": "Bearer " + user.token})
+		}
+		wrong := remove("wrong-password-123")
+		expectProblem(t, wrong.status, wrong.headers.Get("Content-Type"), []byte(wrong.body), 403, "wrong-password")
+		login(user.email, "wrong-password-123")
+		for _, blocked := range []rawResponse{remove(testPassword), login(user.email, testPassword)} {
+			expectProblem(t, blocked.status, blocked.headers.Get("Content-Type"), []byte(blocked.body), 429, "rate-limited")
+		}
+	})
+
 	t.Run("stores only a hash of the email", func(t *testing.T) {
 		email := uniqueEmail()
 		login(email, testPassword)

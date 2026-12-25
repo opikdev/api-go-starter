@@ -40,3 +40,34 @@ func (h *handlers) GetCurrentUser(ctx context.Context, _ api.GetCurrentUserReque
 	user := currentUser(ctx)
 	return api.GetCurrentUser200JSONResponse{Body: presentUser(publicid.Format(publicid.User, user.ID), user.Email, user.CreatedAt)}, nil
 }
+
+func (h *handlers) DeleteCurrentUser(ctx context.Context, request api.DeleteCurrentUserRequestObject) (api.DeleteCurrentUserResponseObject, error) {
+	current := currentUser(ctx)
+	succeeded, err := h.limiter.startLogin(ctx, current.Email)
+	if err != nil {
+		return nil, err
+	}
+	user, err := h.queries.FindUserByEmail(ctx, current.Email)
+	// No user means that another request just deleted it, which is what this one asks for.
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("find user: %w", err)
+	}
+	if err == nil {
+		matches, err := auth.VerifyPassword(request.Body.Password, user.PasswordHash)
+		if err != nil {
+			return nil, fmt.Errorf("verify password: %w", err)
+		}
+		if !matches {
+			return nil, problem.New(problem.WrongPassword, "That password is wrong.")
+		}
+	}
+	if err := succeeded(ctx); err != nil {
+		return nil, err
+	}
+	if err := h.queries.DeleteUser(ctx, current.ID); err != nil {
+		return nil, fmt.Errorf("delete user: %w", err)
+	}
+	return api.DeleteCurrentUser204Response{
+		Headers: api.DeleteCurrentUser204ResponseHeaders{SetCookie: ptr(clearedSessionCookie().String())},
+	}, nil
+}

@@ -36,7 +36,8 @@ var (
 
 const crossOriginDetail = "Cross-origin requests that change data are blocked. Send the request from the same origin, or add the origin to CORS_ORIGINS."
 
-var publicAuthOperations = map[string]bool{"CreateUser": true, "CreateSession": true}
+// passwordOperations hash a password, so the auth rate limit applies to them.
+var passwordOperations = map[string]bool{"CreateUser": true, "CreateSession": true, "DeleteCurrentUser": true}
 
 // Server is the API's HTTP handler and its shared state.
 type Server struct {
@@ -77,7 +78,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*Server, e
 	errorHandler := newErrorHandler(logger)
 
 	authLimit := func(next api.StrictHandlerFunc, operationID string) api.StrictHandlerFunc {
-		if !publicAuthOperations[operationID] {
+		if !passwordOperations[operationID] {
 			return next
 		}
 		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {

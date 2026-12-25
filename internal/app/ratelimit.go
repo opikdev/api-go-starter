@@ -124,8 +124,8 @@ func loginKey(email string) string {
 	return "login:" + hex.EncodeToString(sum[:])
 }
 
-// startLogin counts a login attempt for the account as failed before the password is checked, so concurrent
-// guesses can't all slip under the limit. Call the returned undo when the login succeeds.
+// startLogin counts a password attempt for the account as failed before the password is checked, so concurrent
+// guesses can't all slip under the limit. Call the returned undo when the password is right.
 func (l rateLimiter) startLogin(ctx context.Context, email string) (func(context.Context) error, error) {
 	key := loginKey(email)
 	hit, err := l.hit(ctx, key, l.login)
@@ -136,7 +136,7 @@ func (l rateLimiter) startLogin(ctx context.Context, email string) (func(context
 		resetIn := secondsUntil(hit.ResetAt, l.login.windowSeconds)
 		policies := append(slices.Clone(rateLimitHeadersFrom(ctx).policies), l.login.item())
 		return nil, rateLimited(policies, l.login, resetIn,
-			fmt.Sprintf("Too many failed logins for this account. Retry in %d seconds.", resetIn))
+			fmt.Sprintf("Too many wrong passwords for this account. Retry in %d seconds.", resetIn))
 	}
 	return func(ctx context.Context) error {
 		if err := l.queries.UndoRateLimitHit(ctx, key); err != nil {

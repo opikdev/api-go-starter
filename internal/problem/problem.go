@@ -15,6 +15,7 @@ const (
 	InvalidCredentials   Slug = "invalid-credentials" //nolint:gosec // A problem type name, not a credential.
 	Unauthorized         Slug = "unauthorized"
 	Forbidden            Slug = "forbidden"
+	WrongPassword        Slug = "wrong-password" //nolint:gosec // A problem type name, not a credential.
 	NotFound             Slug = "not-found"
 	MethodNotAllowed     Slug = "method-not-allowed"
 	EmailTaken           Slug = "email-taken"
@@ -37,6 +38,7 @@ var catalog = map[Slug]struct {
 	InvalidCredentials:   {http.StatusUnauthorized, "Invalid credentials"},
 	Unauthorized:         {http.StatusUnauthorized, "Authentication required"},
 	Forbidden:            {http.StatusForbidden, "Forbidden"},
+	WrongPassword:        {http.StatusForbidden, "Wrong password"},
 	NotFound:             {http.StatusNotFound, "Resource not found"},
 	MethodNotAllowed:     {http.StatusMethodNotAllowed, "Method not allowed"},
 	EmailTaken:           {http.StatusConflict, "Email already registered"},
