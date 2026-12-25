@@ -16,8 +16,8 @@ Set these on the API process. `.env.example` lists every option, with values for
 | `TRUST_PROXY_HOPS` | number | `0` | How many proxies in front of the API append to `X-Forwarded-For`. See below |
 | `SESSION_TTL_HOURS` | number, 1 to 9600 | `168` | Session lifetime. At most 400 days, because browsers cap a cookie's `Max-Age` there |
 | `RATE_LIMIT_PER_MINUTE` | number | `300` | Per client, across `/v1` |
-| `AUTH_RATE_LIMIT_PER_MINUTE` | number | `10` | Per client, on registration and login |
-| `LOGIN_FAILURE_LIMIT` | number | `5` | Failed logins per account before login returns 429, from any address |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | number | `10` | Per client, on registration, login, and account deletion |
+| `LOGIN_FAILURE_LIMIT` | number | `5` | Wrong passwords per account before login and account deletion return 429, from any address |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | number, 1 to 86400 | `900` | Window for `LOGIN_FAILURE_LIMIT` |
 | `SHUTDOWN_DRAIN_SECONDS` | number, 0 to 300 | `5` | After `SIGTERM`, how long `/readyz` returns 503 while the API keeps serving, so load balancers stop sending traffic first |
 | `SHUTDOWN_TIMEOUT_SECONDS` | number, 30 to 3600 | `30` | Then, how long in-flight requests get to finish. At least the 30-second write timeout |

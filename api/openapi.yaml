@@ -118,6 +118,17 @@ components:
         - email
         - password
       additionalProperties: false
+    DeleteUser:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+          example: correct-horse-battery
+      required:
+        - password
+      additionalProperties: false
     Session:
       type: object
       properties:
@@ -224,7 +235,7 @@ components:
       schema:
         type: string
     RateLimit-Policy:
-      description: The rate limit policies that apply, such as `"global";q=300;w=60, "auth";q=10;w=60`. A 429 for too many failed logins adds `"login";q=5;w=900`
+      description: The rate limit policies that apply, such as `"global";q=300;w=60, "auth";q=10;w=60`. A 429 for too many wrong passwords adds `"login";q=5;w=900`
       schema:
         type: string
     Retry-After:
@@ -288,6 +299,21 @@ components:
             type: string
     Forbidden:
       description: Cross-origin request blocked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimit-Policy'
+        Cache-Control:
+          $ref: '#/components/headers/Cache-Control'
+    WrongPassword:
+      description: Wrong password (`urn:problem:wrong-password`), or cross-origin request blocked (`urn:problem:forbidden`)
       content:
         application/problem+json:
           schema:
@@ -634,6 +660,51 @@ paths:
               $ref: '#/components/headers/Cache-Control'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteCurrentUser
+      summary: Delete the current user
+      description: Deletes the account and all its data for good, and ends every session. It asks for the password, so a stolen session is not enough.
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteUser'
+      responses:
+        '204':
+          description: Account deleted
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control'
+            Set-Cookie:
+              description: 'Always clears the session cookie: `__Host-session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`'
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/WrongPassword'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':

@@ -10,7 +10,7 @@ A production-ready Go API you can run with one command and customize with coding
 - **Contract first:** `api/openapi.yaml` is the source of truth. `oapi-codegen` generates a typed server and client from it, and every request is validated against it. With `DOCS_ENABLED=true`, as in local development, Swagger UI is at `/docs`, served from the binary.
 - **Standard library:** `net/http` routing, `log/slog` logs, and no web framework.
 - **Typed SQL:** queries are plain SQL in `internal/store/queries/`, compiled to Go by sqlc and run with pgx.
-- **Auth:** registration, login, and revocable session tokens, sent as a bearer token or an `HttpOnly` cookie, with argon2id password hashes, CSRF protection, and per-user data access.
+- **Auth:** registration, login, account deletion, and revocable session tokens, sent as a bearer token or an `HttpOnly` cookie, with argon2id password hashes, CSRF protection, and per-user data access.
 - **Reliable by default:** rate limits, idempotency keys, optimistic concurrency, and cursor pagination.
 - **Consistent errors:** RFC 9457 Problem Details everywhere. See the [error reference](docs/errors.md).
 - **Safe data layer:** goose migrations embedded in the binary, constraints in the database, and an app role that can't change the schema.

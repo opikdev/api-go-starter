@@ -165,6 +165,13 @@ func TestMigrations(t *testing.T) {
 		}
 	}
 
+	// 'a' and 'r' mean NO ACTION and RESTRICT, which make Postgres refuse to delete the user.
+	rows, _ = owner.Query(ctx, "select conname from pg_constraint where contype = 'f' and confrelid = 'public.users'::regclass and confdeltype in ('a', 'r')")
+	blocking, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(blocking) > 0 {
+		t.Errorf("foreign keys that stop people from deleting their account: %v %v", blocking, err)
+	}
+
 	var indexed bool
 	if err := owner.QueryRow(ctx, "select exists (select from pg_indexes where schemaname = 'public' and indexname = 'idx_sessions_user_id')").Scan(&indexed); err != nil || !indexed {
 		t.Errorf("sessions.user_id has no index: %v", err)

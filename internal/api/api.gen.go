@@ -80,6 +80,11 @@ type Credentials struct {
 	Password string              `json:"password"`
 }
 
+// DeleteUser defines model for DeleteUser.
+type DeleteUser struct {
+	Password string `json:"password"`
+}
+
 // HealthStatus defines model for HealthStatus.
 type HealthStatus struct {
 	Status HealthStatusStatus `json:"status"`
@@ -182,6 +187,9 @@ type ValidationFailed = Problem
 // VersionMismatch defines model for VersionMismatch.
 type VersionMismatch = Problem
 
+// WrongPassword defines model for WrongPassword.
+type WrongPassword = Problem
+
 // ListNotesParams defines parameters for ListNotes.
 type ListNotesParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -213,6 +221,9 @@ type CreateSessionJSONRequestBody = CreateSession
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = Credentials
+
+// DeleteCurrentUserJSONRequestBody defines body for DeleteCurrentUser for application/json ContentType.
+type DeleteCurrentUserJSONRequestBody = DeleteUser
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -246,6 +257,9 @@ type ServerInterface interface {
 	// CreateUser Register a user
 	// (POST /v1/users)
 	CreateUser(w http.ResponseWriter, r *http.Request)
+	// DeleteCurrentUser Delete the current user
+	// (DELETE /v1/users/me)
+	DeleteCurrentUser(w http.ResponseWriter, r *http.Request)
 	// GetCurrentUser Get the current user
 	// (GET /v1/users/me)
 	GetCurrentUser(w http.ResponseWriter, r *http.Request)
@@ -519,6 +533,20 @@ func (siw *ServerInterfaceWrapper) CreateUser(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteCurrentUser operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCurrentUser(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCurrentUser(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCurrentUser operation middleware
 func (siw *ServerInterfaceWrapper) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 
@@ -658,6 +686,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/users", wrapper.CreateUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sessions", wrapper.CreateSession)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/sessions/current", wrapper.DeleteCurrentSession)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/users/me", wrapper.DeleteCurrentUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/users/me", wrapper.GetCurrentUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/notes", wrapper.ListNotes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/notes", wrapper.CreateNote)
@@ -823,6 +852,18 @@ type VersionMismatchApplicationProblemPlusJSONResponse struct {
 	Body Problem
 
 	Headers VersionMismatchResponseHeaders
+}
+
+type WrongPasswordResponseHeaders struct {
+	CacheControl    *string
+	RateLimit       *string
+	RateLimitPolicy *string
+	XRequestId      *string
+}
+type WrongPasswordApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers WrongPasswordResponseHeaders
 }
 
 type GetLivenessRequestObject struct {
@@ -2769,6 +2810,251 @@ func (response CreateUser500ApplicationProblemPlusJSONResponse) VisitCreateUserR
 	return err
 }
 
+type DeleteCurrentUserRequestObject struct {
+	Body *DeleteCurrentUserJSONRequestBody
+}
+
+type DeleteCurrentUserResponseObject interface {
+	VisitDeleteCurrentUserResponse(w http.ResponseWriter) error
+}
+
+type DeleteCurrentUser204ResponseHeaders struct {
+	CacheControl    *string
+	RateLimit       *string
+	RateLimitPolicy *string
+	SetCookie       *string
+	XRequestId      *string
+}
+
+type DeleteCurrentUser204Response struct {
+	Headers DeleteCurrentUser204ResponseHeaders
+}
+
+func (response DeleteCurrentUser204Response) VisitDeleteCurrentUserResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCurrentUser400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCurrentUser400ApplicationProblemPlusJSONResponse) VisitDeleteCurrentUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCurrentUser401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCurrentUser401ApplicationProblemPlusJSONResponse) VisitDeleteCurrentUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCurrentUser403ApplicationProblemPlusJSONResponse struct {
+	WrongPasswordApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCurrentUser403ApplicationProblemPlusJSONResponse) VisitDeleteCurrentUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCurrentUser413ApplicationProblemPlusJSONResponse struct {
+	PayloadTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCurrentUser413ApplicationProblemPlusJSONResponse) VisitDeleteCurrentUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCurrentUser415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCurrentUser415ApplicationProblemPlusJSONResponse) VisitDeleteCurrentUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCurrentUser429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCurrentUser429ApplicationProblemPlusJSONResponse) VisitDeleteCurrentUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCurrentUser500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCurrentUser500ApplicationProblemPlusJSONResponse) VisitDeleteCurrentUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCurrentUserRequestObject struct {
 }
 
@@ -2937,6 +3223,9 @@ type StrictServerInterface interface {
 	// CreateUser Register a user
 	// (POST /v1/users)
 	CreateUser(ctx context.Context, request CreateUserRequestObject) (CreateUserResponseObject, error)
+	// DeleteCurrentUser Delete the current user
+	// (DELETE /v1/users/me)
+	DeleteCurrentUser(ctx context.Context, request DeleteCurrentUserRequestObject) (DeleteCurrentUserResponseObject, error)
 	// GetCurrentUser Get the current user
 	// (GET /v1/users/me)
 	GetCurrentUser(ctx context.Context, request GetCurrentUserRequestObject) (GetCurrentUserResponseObject, error)
@@ -3260,6 +3549,37 @@ func (sh *strictHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// DeleteCurrentUser operation middleware
+func (sh *strictHandler) DeleteCurrentUser(w http.ResponseWriter, r *http.Request) {
+	var request DeleteCurrentUserRequestObject
+
+	var body DeleteCurrentUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteCurrentUser(ctx, request.(DeleteCurrentUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCurrentUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCurrentUserResponseObject); ok {
+		if err := validResponse.VisitDeleteCurrentUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetCurrentUser operation middleware
 func (sh *strictHandler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	var request GetCurrentUserRequestObject
@@ -3289,55 +3609,58 @@ func (sh *strictHandler) GetCurrentUser(w http.ResponseWriter, r *http.Request) 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

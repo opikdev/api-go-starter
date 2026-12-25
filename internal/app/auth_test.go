@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -317,6 +318,112 @@ func TestCookieSessions(t *testing.T) {
 		out := s.raw(t, "DELETE", "/v1/sessions/current", "", map[string]string{"Authorization": "Bearer " + s.signUp(t).token})
 		if out.status != 204 || out.headers.Get("Set-Cookie") != clearedSessionCookie {
 			t.Fatalf("%d %v", out.status, out.headers)
+		}
+	})
+}
+
+func TestAccountDeletion(t *testing.T) {
+	s := newServer(t, nil)
+	ctx := context.Background()
+	remove := func(t *testing.T, token, body string) rawResponse {
+		t.Helper()
+		return s.raw(t, "DELETE", "/v1/users/me", body, map[string]string{"Authorization": "Bearer " + token})
+	}
+	status := func(t *testing.T, token string) int {
+		t.Helper()
+		return s.raw(t, "GET", "/v1/users/me", "", map[string]string{"Authorization": "Bearer " + token}).status
+	}
+	rightPassword := `{"password":"` + testPassword + `"}`
+
+	t.Run("deletes the user, their data, and every session", func(t *testing.T) {
+		user := s.signUp(t)
+		cookie := s.cookieLogin(t, user.email)
+		c := s.client(t, clientOptions{token: user.token})
+		createNote(t, c, "Mine")
+
+		res, err := c.DeleteCurrentUserWithResponse(ctx, apiclient.DeleteUser{Password: testPassword})
+		if err != nil || res.StatusCode() != 204 || res.HTTPResponse.Header.Get("Set-Cookie") != clearedSessionCookie {
+			t.Fatalf("%v %d %v", err, res.StatusCode(), res.HTTPResponse.Header)
+		}
+		if got := status(t, user.token); got != 401 {
+			t.Fatalf("the token still works: %d", got)
+		}
+		if other := s.raw(t, "GET", "/v1/users/me", "", withSession(cookie, nil)); other.status != 401 {
+			t.Fatalf("another session still works: %d", other.status)
+		}
+		login := s.raw(t, "POST", "/v1/sessions", loginBody(user.email, "body"), nil)
+		expectProblem(t, login.status, login.headers.Get("Content-Type"), []byte(login.body), 401, "invalid-credentials")
+		id, _ := publicid.Parse(publicid.User, user.userID)
+		var left int
+		if err := appPool.QueryRow(ctx, "select (select count(*) from users where id = $1) + (select count(*) from notes where user_id = $1)", id).Scan(&left); err != nil || left != 0 {
+			t.Fatalf("left %d rows: %v", left, err)
+		}
+	})
+
+	t.Run("leaves other people alone, and frees the email", func(t *testing.T) {
+		other, user := s.signUp(t), s.signUp(t)
+		if res := remove(t, user.token, rightPassword); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		if got := status(t, other.token); got != 200 {
+			t.Fatalf("another user's session: %d", got)
+		}
+		again := s.raw(t, "POST", "/v1/users", `{"email":"`+user.email+`","password":"`+testPassword+`"}`, nil)
+		if again.status != 201 {
+			t.Fatalf("%d %s", again.status, again.body)
+		}
+	})
+
+	for label, c := range map[string]struct {
+		body   string
+		status int
+		slug   string
+	}{
+		"a wrong password":       {`{"password":"wrong-horse-battery"}`, 403, "wrong-password"},
+		"a short wrong password": {`{"password":"x"}`, 403, "wrong-password"},
+		"no body":                {"", 400, "validation-failed"},
+		"no password":            {"{}", 400, "validation-failed"},
+		"an unknown field":       {`{"password":"` + testPassword + `","reason":"none"}`, 400, "validation-failed"},
+	} {
+		t.Run("keeps the account with "+label, func(t *testing.T) {
+			user := s.signUp(t)
+			res := remove(t, user.token, c.body)
+			expectProblem(t, res.status, res.headers.Get("Content-Type"), []byte(res.body), c.status, c.slug)
+			if got := status(t, user.token); got != 200 {
+				t.Fatalf("the account is gone: %d", got)
+			}
+		})
+	}
+
+	t.Run("needs a session", func(t *testing.T) {
+		res := s.raw(t, "DELETE", "/v1/users/me", rightPassword, nil)
+		expectProblem(t, res.status, res.headers.Get("Content-Type"), []byte(res.body), 401, "unauthorized")
+	})
+
+	t.Run("blocks a cookie request from another site", func(t *testing.T) {
+		user := s.signUp(t)
+		res := s.raw(t, "DELETE", "/v1/users/me", rightPassword, withSession(s.cookieLogin(t, user.email), map[string]string{"Sec-Fetch-Site": "cross-site"}))
+		expectProblem(t, res.status, res.headers.Get("Content-Type"), []byte(res.body), 403, "forbidden")
+		if got := status(t, user.token); got != 200 {
+			t.Fatalf("the account is gone: %d", got)
+		}
+	})
+
+	t.Run("answers two requests at once without a server error", func(t *testing.T) {
+		user := s.signUp(t)
+		var statuses [2]int
+		var wg sync.WaitGroup
+		for i := range statuses {
+			wg.Go(func() { statuses[i] = remove(t, user.token, rightPassword).status })
+		}
+		wg.Wait()
+		for _, got := range statuses {
+			if got != 204 && got != 401 {
+				t.Fatalf("statuses = %v", statuses)
+			}
+		}
+		if statuses[0] != 204 && statuses[1] != 204 {
+			t.Fatalf("statuses = %v", statuses)
 		}
 	})
 }
